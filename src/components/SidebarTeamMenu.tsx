@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CheckCheck, LayoutTemplate, Loader2, MessagesSquare, Pause, Play, SlidersHorizontal, SquarePen, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCheck, LayoutTemplate, Loader2, MessagesSquare, Orbit, Pause, Play, SlidersHorizontal, SquarePen, Trash2, UserPlus, Users } from "lucide-react";
 import { isPausedHere, setPaused } from "@/lib/bot-pause";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { cn } from "@/lib/cn";
@@ -60,10 +60,12 @@ function PauseDepartment({ name, className, onDone }: { name: string; className:
 }
 
 /** A department's menu, from its line's ⋯ or a right-click on its name. */
-export function TeamMenuItems({ onGroupChat, onAddBots, onManagePeople, onRename, onShare, onDelete, onSetForAll, onMoveUp, onMoveDown, department, onRead }: {
+export function TeamMenuItems({ onOrbit, onUniverse, onGroupChat, onAddBots, onManagePeople, onRename, onShare, onDelete, onSetForAll, onMoveUp, onMoveDown, department, onRead }: {
   /** The department this menu is for: with it, the menu offers Mark all as read. */
   department?: string;
   onRead?: () => void;
+  onOrbit?: () => void;
+  onUniverse?: () => void;
   /** Absent, like Manage people, for someone who may not look after the department: only its owner, an admin or a Lead. */
   onAddBots?: () => void;
   /** Opens the department's own group chat, which stays out of the list until it is used. */
@@ -85,6 +87,8 @@ export function TeamMenuItems({ onGroupChat, onAddBots, onManagePeople, onRename
     <>
       {onAddBots && <button type="button" role="menuitem" autoFocus data-team-bots className={item} onClick={onAddBots}><Users size={16} /><Label>{t("team.addBots")}</Label></button>}
       {onManagePeople && <button type="button" role="menuitem" autoFocus={!onAddBots} data-team-people className={item} onClick={onManagePeople}><UserPlus size={16} /><Label>{t("team.people.menu")}</Label></button>}
+      {onOrbit && <button type="button" role="menuitem" className={item} onClick={onOrbit}><Orbit size={16} /><Label>{t("team.orbit.title")}</Label></button>}
+      {onUniverse && <button type="button" role="menuitem" className={item} onClick={onUniverse}><Orbit size={16} /><Label>{t("team.universe.title")}</Label></button>}
       {onGroupChat && <button type="button" role="menuitem" data-team-group-chat className={item} onClick={onGroupChat}><MessagesSquare size={16} /><Label>{t("sidebar.newChannel.title")}</Label></button>}
       {onRename && <button type="button" role="menuitem" data-team-rename className={item} onClick={onRename}><SquarePen size={16} /><Label>{t("team.rename")}</Label></button>}
       {onSetForAll && <button type="button" role="menuitem" data-team-settings className={item} onClick={onSetForAll}><SlidersHorizontal size={16} /><Label>{t("teamSettings.menu")}</Label></button>}

@@ -1,6 +1,14 @@
 <div align="center">
 
-# OpenMausBot
+# Infinite Oneness Teams Bots
+
+Infinite Oneness Teams Bots is a Vietnamese-first AI team workspace for businesses, built on [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
+
+Chọn **Tiếng Việt** hoặc **English** ngay trên màn hình thiết lập, hoặc đổi ngôn ngữ trong phần Cài đặt.
+
+Choose **Tiếng Việt** or **English** during setup, or change the language in Settings.
+
+## Upstream OpenMausBot documentation
 
 **The open-source Grok Bot alternative: your own team of AI bots, in a chat app.**
 

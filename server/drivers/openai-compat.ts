@@ -12,7 +12,7 @@ import { decodeCustomHeaders, type OpenAICompatCustomHeadersConfig } from "./ope
 import { decodeReasoningEfforts, reasoningBody, reasoningCatalog, reasoningChoices, rememberReasoning, waitForCatalog, type ReasoningChoices } from "./compat-reasoning.ts";
 import {
   freeDefault, freeFallbackCatalog, freeLabel, freeToolModels, freeToolsFirst, isOpenRouterOrigin, openRouterFreeTier,
-  textOnlyModels, withOpenRouterTurns, type OpenRouterModelRow,
+  openRouterModelFacts, textOnlyModels, withOpenRouterTurns, type OpenRouterModelRow,
 } from "./openrouter-free.ts";
 
 const DRIVER_KIND = "openai-compat";
@@ -361,6 +361,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         }
         const seen = new Set<string>();
         const options: ModelCatalog["options"] = [];
+        const routerTier = openRouter ? await freeTier() : null;
         for (const row of rows) {
           const rawId = typeof row.id === "string" ? row.id : "";
           const id = gemini ? geminiChatModelId(rawId) ?? "" : rawId;
@@ -368,10 +369,12 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           seen.add(id);
           const label = typeof row.name === "string" && row.name.trim() ? row.name : id;
           const contextWindow = advertisedContextWindow(row);
+          const routerFacts = openRouter ? openRouterModelFacts(row, routerTier !== false) : undefined;
           options.push({
             id,
             label: openRouter ? freeLabel(label, row) : label,
             ...(contextWindow ? { contextWindow } : {}),
+            ...(routerFacts ? { openRouter: routerFacts } : {}),
             ...(takesEffort(id, row) ? { variants: EFFORT_CHOICES } : {}),
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });
@@ -397,7 +400,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             }
           } catch {}
         }
-        const freeTools = await freeTier() ? freeToolModels(rows) : [];
+        const freeTools = routerTier === true ? freeToolModels(rows) : [];
         const ordered = freeToolsFirst(options, freeTools);
         if (config.model && !ordered.some((model) => model.id === config.model)) {
           // A single-model llama.cpp server answers any model name with the one model it serves.

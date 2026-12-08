@@ -582,6 +582,7 @@ export interface ModelCatalog {
     /** The installed CLI is too old for this model: the version it needs. */
     needsCliUpdate?: string;
     local?: LocalModelFacts;
+    openRouter?: import("../shared/openrouter-role-models.ts").OpenRouterModelFacts;
   }>;
 }
 

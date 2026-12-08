@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { engineReady } from "@/components/EngineLibrary";
 import { brand, productName } from "@/lib/brand";
 import { ConnectAiPlaceContext, useConnectAiSteps } from "@/lib/connect-ai-events";
-import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { PRIVACY_DOCS_URL } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
+import { setLanguageChoice } from "@/lib/language-preference";
+import { useActiveLocale } from "@/lib/use-active-locale";
 import { aiChoices, aiWorks, firstAis, type FirstAiKind } from "@/lib/onboarding";
 import type { InstanceInfo } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
@@ -14,7 +14,7 @@ import { ConnectAiDialog } from "./ConnectAi";
 import { SignInPill, useSignInPill } from "./SignInPill";
 import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
-const MASCOT_SIZE = 72;
+const LOGO_SIZE = 72;
 
 /** An AI the first run can land in the chat with: one that can run a bot, isn't OpenCode's free backup and hasn't failed
  * its test message. */
@@ -26,8 +26,8 @@ export const aiReadyForChat = (instance: InstanceInfo): boolean => aiRuns(instan
 export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: {
   onConnected: () => void; onLater: () => void; usageData: boolean | null; onUsageData: (on: boolean) => void;
 }) {
-  const state = useStoreSelector((s) => ({ bots: s.bots, instances: s.instances }), sameFields);
-  const maus = myDefaultBot(state.bots, useViewerEmail());
+  const state = useStoreSelector((s) => ({ instances: s.instances }), sameFields);
+  const language = useActiveLocale();
   // OpenCode's free model counts only once picked here.
   const [chosen, setChosen] = useState<string | null>(null);
   const tested = useWelcomeAi(state.instances, true, chosen, "meet");
@@ -63,19 +63,23 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
   return (
     <ConnectAiPlaceContext.Provider value="meet">
       <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-12 text-center">
-        <span className="flex shrink-0" style={{ width: MASCOT_SIZE, height: MASCOT_SIZE }}>
-          {logo ? (
-            <img src={logo} alt="" width={MASCOT_SIZE} height={MASCOT_SIZE} className="size-full object-contain" />
-          ) : maus ? (
-            <BotAvatar bot={maus} size={MASCOT_SIZE} />
-          ) : (
-            <MausAvatar color="chrome" size={MASCOT_SIZE} label={DEFAULT_BOT_NAME} />
-          )}
+        <span className="flex shrink-0" style={{ width: LOGO_SIZE, height: LOGO_SIZE }}>
+          <img src={logo ?? "/app-icon-192.png"} alt="" width={LOGO_SIZE} height={LOGO_SIZE}
+            className={logo ? "size-full object-contain" : "size-full rounded-2xl bg-white object-contain p-2"} />
         </span>
         <h1 id="welcome-title" className="mt-6 max-w-[560px] text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
           {t("onboarding.welcome.title", { app: productName() })}
         </h1>
         <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
+        <div role="group" aria-label={t("settings.language.aria")} className="mt-4 flex gap-2">
+          {(["vi", "en"] as const).map((locale) => (
+            <button key={locale} type="button" lang={locale} aria-pressed={language === locale}
+              onClick={() => setLanguageChoice(locale)}
+              className="rounded border border-transparent px-3 py-1.5 text-sm text-ink-secondary hover:text-ink aria-pressed:border-accent-border aria-pressed:text-ink">
+              {locale === "vi" ? "Tiếng Việt" : "English"}
+            </button>
+          ))}
+        </div>
         <div data-first-ais="" className="mt-8 flex w-[320px] max-w-full flex-col items-center gap-2">
           {shown.map(({ kind, instance }, index) => (
             <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0}

@@ -4,12 +4,12 @@ import { api, BotEditorStore, useStore, type Bot, type InstanceInfo, type ModelS
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { BotCreationDraft, EMPTY_BOT_DEFAULTS } from "@/lib/bot-creation-draft";
 import { createConfiguredBot, preparedBotTemplate } from "@/lib/create-configured-bot";
-import { BOT_ROLES, roleProfilePatch } from "@/lib/bot-roles";
+import { BOT_ROLES, botRole, roleProfilePatch } from "@/lib/bot-roles";
 import { checkerTemplate, readyBot, readyBotTemplate } from "@/lib/ready-bots";
 import { modelName } from "@/lib/simple-model-menu";
 import { chosenPreset, presetDraftPatch, presetGroups, presetPictureFile, presetSummaryLines, type BotPreset } from "@/lib/bot-presets";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -33,6 +33,8 @@ import { Layer, useIsTopLayer } from "./Layer";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { SettingRow, SettingsLinkRow } from "./SettingsPrimitives";
 import { Select } from "./Select";
+import { engineReady } from "./EngineLibrary";
+import { recommendOpenRouterModel } from "../../shared/openrouter-role-models";
 
 const SECTIONS = ["Identity", "Soul", "Skills", "Memory", "Routines", "Access", "Model", "Permissions", "Voice & alerts"] as const;
 type Section = typeof SECTIONS[number];
@@ -307,6 +309,7 @@ function DraftSection({ active, draft, defaultsMode, owner }: { active: Section;
 }
 
 function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaultsMode: boolean }) {
+  const openRouter = useStoreSelector(s => s.instances.find(instance => instance.instanceId === "openrouter"));
   const [presets, setPresets] = useState<BotPreset[]>([]);
   const [loads, setLoads] = useState(0);
   const [error, setError] = useState("");
@@ -320,17 +323,24 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
     return () => { cancelled = true; };
   }, [defaultsMode, loads]);
   const chosen = draft.preset ? presets.find(preset => preset.id === draft.preset!.id) : undefined;
+  const role = draft.role && botRole(draft.role);
+  const recommendation = !defaultsMode && role && openRouter && engineReady(openRouter) && !openRouter.policy
+    ? recommendOpenRouterModel(role.id, openRouter.models.options) : undefined;
+  const selection = draft.bot.modelSelection;
+  const applied = selection.instanceId === "openrouter" && selection.model === recommendation?.id;
+  const rate = new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", currencyDisplay: "code", maximumFractionDigits: 8 });
   const choose = async (value: string) => {
     setError("");
     const preset = value.startsWith("preset:") ? presets.find(candidate => candidate.id === value.slice("preset:".length)) : undefined;
     if (!preset) {
       draft.choosePreset(undefined);
-      const role = BOT_ROLES.find(role => role.id === value);
+      const role = botRole(value);
       draft.chooseRole(role?.id);
       const look = role && readyBot(role.id)?.look;
       if (role) draft.patch({ ...roleProfilePatch(role), ...look });
       return;
     }
+    draft.chooseRole(undefined);
     draft.patch(presetDraftPatch(preset));
     draft.choosePreset(chosenPreset(preset));
     const picture = presetPictureFile(preset);
@@ -359,7 +369,7 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
   const roles = BOT_ROLES.map(role => <option key={role.id} value={role.id}>{role.title}</option>);
   return <div>
     <label className="block text-[13px] text-ink-secondary">{t("newBot.startingRole")}
-      <Select size="lg" className="mt-1.5 w-full" value={draft.preset ? `preset:${draft.preset.id}` : ""} onChange={event => void choose(event.target.value)}>
+      <Select size="lg" className="mt-1.5 w-full" value={draft.preset ? `preset:${draft.preset.id}` : role ? role.id : ""} onChange={event => void choose(event.target.value)}>
         <option value="">{t("newBot.customSettings")}</option>
         {presetGroups(presets).map(group => <optgroup key={group.label} label={group.label}>
           {group.presets.map(preset => <option key={preset.id} value={`preset:${preset.id}`}>{preset.name}</option>)}
@@ -367,6 +377,19 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
         {presets.length ? <optgroup label={t("newBot.builtInRoles")}>{roles}</optgroup> : roles}
       </Select>
     </label>
+    {recommendation && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2.5 text-[13px]">
+      <div className="min-w-0">
+        <p className="break-words text-ink">{t("newBot.roleOpenRouter.model", { model: recommendation.label })}</p>
+        <p className="text-ink-secondary">{t("newBot.roleOpenRouter.price", {
+          input: rate.format(recommendation.openRouter.promptUsdPerMillion),
+          output: rate.format(recommendation.openRouter.completionUsdPerMillion),
+        })}</p>
+      </div>
+      <button type="button" disabled={applied} className="rounded-md px-2 py-1 text-accent-text enabled:hover:bg-control disabled:text-ink-secondary"
+        onClick={() => draft.setModel({ instanceId: "openrouter", model: recommendation.id })}>
+        {t(applied ? "newBot.roleOpenRouter.selected" : "newBot.roleOpenRouter.use")}
+      </button>
+    </div>}
     {chosen && <div className="mt-2 space-y-1 rounded-lg bg-card px-3 py-2.5 text-[13px] text-ink-secondary" data-new-bot-preset>
       {presetSummaryLines(chosen).map((line, index) => <p key={index} className="break-words">{line}</p>)}
       {chosen.source === "file" && <button type="button" onClick={() => void remove(chosen)}

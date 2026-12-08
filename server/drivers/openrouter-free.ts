@@ -1,6 +1,7 @@
 // OpenRouter refuses every paid model with HTTP 402 for an account that never bought credit (its /key reports
 // `is_free_tier`), so such a key defaults to a free model that can call tools. OpenRouter names free models "<id>:free".
 import { createHash } from "node:crypto";
+import type { OpenRouterModelFacts } from "../../shared/openrouter-role-models.ts";
 import type { ModelCatalog, ProviderInstance } from "../contracts.ts";
 import { checkProviderKey } from "../provider-key-check.ts";
 import { httpStatusOf } from "./engine-errors.ts";
@@ -48,6 +49,22 @@ const freeId = (id: unknown): id is string => typeof id === "string" && id.endsW
 export function isFreeModel(row: OpenRouterModelRow): boolean {
   const pricing = row.pricing && typeof row.pricing === "object" ? (row.pricing as { prompt?: unknown; completion?: unknown }) : null;
   return freeId(row.id) || (pricing?.prompt === "0" && pricing.completion === "0");
+}
+
+export function openRouterModelFacts(row: OpenRouterModelRow, freeTier: boolean): OpenRouterModelFacts | undefined {
+  const parameters = row.supported_parameters;
+  if (!Array.isArray(parameters) || !parameters.includes("tools") || row.id === "openrouter/free" || row.id === "openrouter/auto") return;
+  if (!row.pricing || typeof row.pricing !== "object") return;
+  const pricing = row.pricing as { prompt?: unknown; completion?: unknown; request?: unknown };
+  const rate = (value: unknown) => typeof value === "string" && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value)
+    ? Number(value) * 1_000_000 : NaN;
+  const promptUsdPerMillion = rate(pricing.prompt);
+  const completionUsdPerMillion = rate(pricing.completion);
+  if (!Number.isFinite(promptUsdPerMillion) || !Number.isFinite(completionUsdPerMillion)) return;
+  if (pricing.request !== undefined && rate(pricing.request) !== 0) return;
+  if (freeTier && (!freeId(row.id) || promptUsdPerMillion !== 0 || completionUsdPerMillion !== 0)) return;
+  const reasoning = parameters.includes("reasoning") || parameters.includes("reasoning_effort");
+  return { promptUsdPerMillion, completionUsdPerMillion, reasoning };
 }
 
 export function freeLabel(label: string, row: OpenRouterModelRow): string {
